@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoevaluación del Estudiante</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background:#eee; margin:0; padding:16px; color:#111; }
+  .hoja { max-width: 800px; margin: 0 auto; background:#fff; padding: 28px 24px; }
+  h1 { text-align:center; font-size: 22px; margin: 0 0 18px; }
+  .campo { border:2px solid #222; padding:6px 10px; display:flex; align-items:center; gap:8px; font-weight:700; }
+  .campo input { flex:1; border:none; outline:none; font-size:16px; font-family:inherit; background:transparent; min-width:0; }
+  .fila { display:flex; gap:12px; margin-top:10px; }
+  .fila .campo { flex:1; }
+  .instr { text-align:center; font-weight:700; font-size:14px; margin:16px 0 4px; text-transform:uppercase; }
+  .puntos { text-align:center; font-weight:700; font-size:14px; margin-bottom:14px; }
+  table { width:100%; border-collapse:collapse; border:2px solid #222; }
+  th, td { border:1px solid #222; padding:6px 8px; font-size:15px; }
+  th { font-size:17px; }
+  th.n { width:50px; }
+  th.ind { background:#dbeafe; }
+  th.si { background:#d9f2d0; width:90px; }
+  th.no { background:#fbd5e0; width:90px; }
+  td.num { text-align:center; font-weight:700; font-size:18px; }
+  td.op { text-align:center; cursor:pointer; font-size:22px; font-weight:700; user-select:none; }
+  td.op:hover { background:#f3f4f6; }
+  tr.total td { font-weight:700; font-size:17px; text-align:center; }
+  tr.total td:first-child { text-align:left; }
+  .firma { width:300px; max-width:80%; margin:50px auto 0; text-align:center; font-weight:700; }
+  .firma canvas { width:100%; height:90px; border-bottom:2px solid #222; touch-action:none; cursor:crosshair; display:block; }
+  .botones { max-width:800px; margin:14px auto 0; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  button { padding:11px 18px; font-size:15px; border:none; border-radius:8px; cursor:pointer; font-weight:600; color:#fff; }
+  .b1 { background:#2563eb; } .b2 { background:#16a34a; } .b3 { background:#6b7280; }
+  @media print {
+    body { background:#fff; padding:0; }
+    .botones { display:none; }
+    .hoja { padding:0; }
+    td.op:hover { background:none; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="hoja">
+  <h1>AUTOEVALUACIÓN DEL ESTUDIANTE</h1>
+
+  <div class="campo">NOMBRE: <input type="text" id="nombre"></div>
+  <div class="fila">
+    <div class="campo">CURSO: <input type="text" id="curso"></div>
+    <div class="campo">FECHA: <input type="date" id="fecha"></div>
+  </div>
+
+  <div class="instr">Lee con atención cada indicador y marca con una X la opción que mejor refleje tu desempeño.</div>
+  <div class="puntos">SÍ = 0,5 PUNTOS &nbsp; | &nbsp; NO = 0 PUNTOS</div>
+
+  <table>
+    <thead>
+      <tr><th class="n">N.º</th><th class="ind">INDICADORES</th><th class="si">SÍ (0,5)</th><th class="no">NO (0)</th></tr>
+    </thead>
+    <tbody id="cuerpo"></tbody>
+    <tfoot>
+      <tr class="total"><td colspan="2">TOTAL AUTOEVALUACIÓN</td><td colspan="2" id="total">0 / 5</td></tr>
+    </tfoot>
+  </table>
+
+  <div class="firma">
+    <canvas id="firma"></canvas>
+    FIRMA DEL ESTUDIANTE
+  </div>
+</div>
+
+<div class="botones">
+  <button class="b1" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  <button class="b2" onclick="descargar()">⬇️ Descargar copia (HTML)</button>
+  <button class="b3" onclick="limpiarFirma()">Borrar firma</button>
+  <button class="b3" onclick="location.reload()">Nuevo formulario</button>
+</div>
+
+<script>
+const indicadores = [
+  "Respeto a mis compañeros, maestros y demás personas de la comunidad educativa.",
+  "Participo con interés en las actividades de aprendizaje dentro del aula.",
+  "Cumplo con mis tareas, trabajos y responsabilidades escolares.",
+  "Asisto puntualmente a clases y cumplo con las normas de convivencia.",
+  "Organizo mi tiempo para estudiar y mejorar mi rendimiento académico.",
+  "Cuido mis materiales, el mobiliario y los espacios de mi unidad educativa.",
+  "Practico valores como respeto, responsabilidad, honestidad y solidaridad.",
+  "Escucho opiniones, reflexiono y tomo decisiones correctas en mi vida escolar.",
+  "Ayudo a mis compañeros cuando lo necesitan y trabajo en equipo.",
+  "Reconozco mis dificultades y me esfuerzo por superarlas cada día."
+];
+const resp = Array(10).fill(null);
+const cuerpo = document.getElementById("cuerpo");
+
+indicadores.forEach((t, i) => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="num">${i+1}</td><td>${t}</td><td class="op" data-i="${i}" data-v="si"></td><td class="op" data-i="${i}" data-v="no"></td>`;
+  cuerpo.appendChild(tr);
+});
+
+cuerpo.addEventListener("click", e => {
+  const td = e.target.closest("td.op");
+  if (!td) return;
+  const i = +td.dataset.i, v = td.dataset.v;
+  resp[i] = (resp[i] === v) ? null : v;
+  const fila = td.parentElement;
+  fila.querySelector('[data-v="si"]').textContent = resp[i] === "si" ? "X" : "";
+  fila.querySelector('[data-v="no"]').textContent = resp[i] === "no" ? "X" : "";
+  const total = resp.filter(r => r === "si").length * 0.5;
+  document.getElementById("total").textContent = String(total).replace(".", ",") + " / 5";
+});
+
+document.getElementById("fecha").valueAsDate = new Date();
+
+// Firma
+const cv = document.getElementById("firma"), ctx = cv.getContext("2d");
+function ajustar() { const r = cv.getBoundingClientRect(); cv.width = r.width; cv.height = r.height; ctx.lineWidth = 2; ctx.lineCap = "round"; }
+ajustar();
+let dibujando = false;
+function pos(e) { const r = cv.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return [p.clientX - r.left, p.clientY - r.top]; }
+function ini(e) { dibujando = true; const [x,y] = pos(e); ctx.beginPath(); ctx.moveTo(x,y); e.preventDefault(); }
+function mov(e) { if (!dibujando) return; const [x,y] = pos(e); ctx.lineTo(x,y); ctx.stroke(); e.preventDefault(); }
+function fin() { dibujando = false; }
+cv.addEventListener("mousedown", ini); cv.addEventListener("mousemove", mov); window.addEventListener("mouseup", fin);
+cv.addEventListener("touchstart", ini, {passive:false}); cv.addEventListener("touchmove", mov, {passive:false}); cv.addEventListener("touchend", fin);
+function limpiarFirma() { ctx.clearRect(0, 0, cv.width, cv.height); }
+
+// Descargar copia con los datos llenados
+function descargar() {
+  document.querySelectorAll("input").forEach(i => i.setAttribute("value", i.value));
+  const img = document.createElement("img");
+  img.src = cv.toDataURL();
+  img.style.cssText = "width:100%;height:90px;border-bottom:2px solid #222;object-fit:contain";
+  const clon = document.documentElement.cloneNode(true);
+  const c = clon.querySelector("#firma");
+  c.replaceWith(img);
+  clon.querySelector(".botones").remove();
+  clon.querySelectorAll("script").forEach(s => s.remove());
+  const blob = new Blob(["<!DOCTYPE html>" + clon.outerHTML], {type:"text/html"});
+  const a = document.createElement("a");
+  const nombre = (document.getElementById("nombre").value || "estudiante").trim().replace(/\s+/g, "_");
+  a.href = URL.createObjectURL(blob);
+  a.download = "autoevaluacion_" + nombre + ".html";
+  a.click();
+}
+</script>
+</body>
+</html>
